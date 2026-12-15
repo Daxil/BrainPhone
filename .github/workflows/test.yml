@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           tmp="$(mktemp -d)"
           url="https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
-          curl -sSfL "$url" -o "$tmp/gitleaks.tar.gz"
+          curl -sSfL --retry 5 --retry-all-errors --connect-timeout 15 "$url" -o "$tmp/gitleaks.tar.gz"
           tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
           echo "$tmp" >> "$GITHUB_PATH"
           "$tmp/gitleaks" version
@@ -60,7 +60,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: server
-        run: npm ci
+        run: npm ci || { sleep 5; npm ci; } || { sleep 15; npm ci; }
 
       - name: Run unit tests
         working-directory: server
@@ -110,7 +110,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: server
-        run: npm ci
+        run: npm ci || { sleep 5; npm ci; } || { sleep 15; npm ci; }
 
       - name: Run migrations
         working-directory: server
@@ -161,7 +161,9 @@ jobs:
 
       - name: Install and build
         run: |
-          cd server && npm ci && npm run build
+          cd server
+          npm ci || { sleep 5; npm ci; } || { sleep 15; npm ci; }
+          npm run build
 
       - name: Run migrations
         working-directory: server
@@ -196,6 +198,9 @@ jobs:
       - name: Run ZAP baseline scan
         run: |
           mkdir -p zap-report
+          docker pull ghcr.io/zaproxy/zaproxy:stable \
+            || { sleep 5; docker pull ghcr.io/zaproxy/zaproxy:stable; } \
+            || { sleep 15; docker pull ghcr.io/zaproxy/zaproxy:stable; }
           docker run --rm \
             --network host \
             -v ${{ github.workspace }}/zap-report:/zap/wrk/:rw \
